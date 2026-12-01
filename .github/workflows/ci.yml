@@ -26,8 +26,12 @@ jobs:
       - name: Import check (sin credenciales ni DB)
         run: |
           python -c "import src.auth, src.search, src.ingestion, src.transform, src.mongo, src.config"
+          python -c "import src.dashboard.data, src.dashboard.figures, src.dashboard.components, src.dashboard.pages"
           python -c "from src.ingestion import build_queries; q=build_queries('daily'); assert len(q)>0, 'daily vacío'; print(f'daily queries: {len(q)}')"
           python -c "from src.ingestion import build_queries; q=build_queries('full'); assert len(q)>0, 'full vacío'; print(f'full queries: {len(q)}')"
+
+      - name: Dashboard unit tests
+        run: python -m unittest discover -s tests/unit -v
 
       - name: CLI help check
         run: |

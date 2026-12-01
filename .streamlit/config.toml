@@ -1,0 +1,32 @@
+# BeatMetrics theme. Dark is the default; light is available from the app menu.
+[theme]
+base = "dark"
+primaryColor = "#7C3AED"
+backgroundColor = "#0B0710"
+secondaryBackgroundColor = "#141020"
+textColor = "#F3EEFF"
+linkColor = "#B388FF"
+font = "sans serif"
+baseFontSize = 16
+showWidgetBorder = true
+dataframeHeaderBackgroundColor = "#1C1530"
+dataframeHeaderTextColor = "#F3EEFF"
+chartCategoricalColors = ["#B388FF", "#56B4E9", "#E69F00", "#009E73", "#F0E442", "#D55E00", "#CC79A7", "#999999"]
+chartSequentialColors = ["#0B0710", "#1B0F33", "#2E1065", "#4C1D95", "#6D28D9", "#8B5CF6", "#A855F7", "#C084FC", "#DDD6FE", "#F5F3FF"]
+chartDivergingColors = ["#0891B2", "#22D3EE", "#67E8F9", "#A5F3FC", "#1C1530", "#F9A8D4", "#F472B6", "#EC4899", "#DB2777", "#9D174D"]
+
+[theme.sidebar]
+backgroundColor = "#100B1A"
+secondaryBackgroundColor = "#161021"
+textColor = "#F3EEFF"
+borderColor = "#2E2445"
+
+[theme.light]
+backgroundColor = "#F7F4FB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1B1230"
+linkColor = "#6D28D9"
+chartCategoricalColors = ["#6D28D9", "#0369A1", "#B45309", "#047857", "#A16207", "#B91C1C", "#BE185D", "#475569"]
+
+[browser]
+gatherUsageStats = false

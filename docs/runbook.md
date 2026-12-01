@@ -75,11 +75,14 @@ verifica `SPOTIFY_CLIENT_ID/SECRET` en secretos (rotaron o caducaron).
 - Verifica que `MONGO_URI` sea `mongodb+srv://...` con password con caracteres
   URL-escapados (`@` → `%40`, etc.).
 
-## Dashboard vacío ("No hay datos en analysis_tracks")
+## Dashboard vacío ("No hay documentos en analysis_tracks")
 
 1. Corre `python scripts/build_analysis.py` (reconstruye `analysis_tracks`).
 2. Verifica `test_counts.py`: `curated_tracks` debe tener docs.
 3. En Streamlit Cloud, revisa que los Secrets tengan `MONGO_URI` (o `MONGODB_URI`).
+4. Verifica el dashboard con `python -m unittest discover -s tests/unit -v`.
+5. Si Windows Application Control bloquea NumPy/pandas, el dashboard no los
+   necesita: evita `st.dataframe` y usa el explorador HTML/CSV.
 
 ## Comandos locales útiles
 

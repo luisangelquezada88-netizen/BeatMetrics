@@ -23,6 +23,11 @@ colombiano, usando la Spotify Web API como fuente y MongoDB como capa de
 aterrizaje. Automatizado con GitHub Actions y desplegado a **costo cero**
 (MongoDB Atlas M0 + Streamlit Community Cloud).
 
+El dashboard es una lectura **descriptiva del corpus capturado**, no una medición
+de consumo ni un ranking de popularidad. Se organiza en tres páginas
+(**Panorama**, **Catálogo** y **Datos y método**), usa una paleta negro/morado
+y muestra de forma explícita los límites de la muestra.
+
 ## Arquitectura de datos
 
 ```mermaid
@@ -55,6 +60,10 @@ Capas en MongoDB:
 | `query_cursors` | Cursor por query: próximo offset a pedir y si ya se agotó |
 | `ingestion_runs` | Metadata por corrida: modo, requests, `http_429_count`, nuevos vs existentes, errores |
 
+> La base consultada hoy **no contiene `raw_search_results`**: el lake operativo
+> es `curated_tracks` → `analysis_tracks`. La capa raw sigue documentada como
+> diseño, pero no está materializada en esta instancia.
+
 ## Opción A — Ver el dashboard (sin instalar nada)
 
 Abre https://beatmetric.streamlit.app en cualquier navegador.
@@ -66,8 +75,23 @@ tarda 30–60 s (política del tier gratuito).
 ```powershell
 pip install -r requirements.txt
 # .env con MONGO_URI y MONGO_DB_NAME (ver .env.example)
-streamlit run src/dashboard_app.py
+python -m streamlit run src/dashboard_app.py
 ```
+
+El dashboard no necesita credenciales de Spotify: solo lee MongoDB. Para
+notebooks o desarrollo local, instala también `requirements-dev.txt`.
+
+### Qué incluye el dashboard
+
+| Página | Contenido |
+|---|---|
+| **Panorama** | KPIs con contexto, cobertura por año, términos de búsqueda, actividad de captura y estado de corridas |
+| **Catálogo** | Red de artistas co-acreditados, Sankey término → año, ranking y concentración de artistas, duración, colaboración, formatos y palabras |
+| **Datos y método** | Explorador con búsqueda, columnas y descarga CSV; calidad del dato; corridas; límites y atribución |
+
+La red usa **co-creditación**: dos nombres aparecen en `artists` del mismo track.
+No implica colaboración artística, dirección ni popularidad. El Sankey muestra la
+composición del corpus por término y año; no es una tendencia de mercado.
 
 ## Opción C — Pipeline completo con Docker
 
@@ -120,8 +144,23 @@ Secretos requeridos (`Settings → Secrets → Actions` y Secrets de Streamlit):
   al pasarlo responde `429` con `Retry-After` de hasta 24 h). Por eso corre un
   solo job con presupuesto configurable (`request_budget`), backoff topado y
   aborto con progreso parcial (`status: quota_exhausted`).
-- `popularity` puede llegar nulo desde la API para parte del catálogo;
-  se hidrata con `scripts/backfill_popularity.py`.
+- `popularity` llega **nulo en el 100% del catálogo actual** (verificado
+  2026-12-01); `GET /v1/tracks` responde 403 con estas credenciales. El dashboard
+  no muestra rankings de popularidad ni “éxitos”. `preview_url` también es nulo
+  al 100%.
+- **No hay historial por track**: el upsert reemplaza el documento y no guarda
+  versiones. La fecha de captura del dashboard se deriva del `ObjectId` de
+  `curated_tracks` y es una aproximación de primera inserción.
+- **Cobertura 2018–2025**: no hay lanzamientos de 2026 porque `end_year: 2025`.
+  Cada track conserva el último `search_query` que lo encontró; los términos no
+  son géneros y no permiten reconstruir co-ocurrencias entre términos.
+- **La base actual no tiene `raw_search_results`**; el lake operativo es
+  `curated_tracks` → `analysis_tracks`.
+- **Co-creditación no es colaboración**: dos nombres en `artists` pueden ser un
+  feat, un colectivo, un sello o una compilación. El dashboard lo etiqueta así.
+- **Entorno local**: si Windows Application Control bloquea los DLL de
+  NumPy/pandas, el dashboard sigue funcionando porque no importa pandas ni usa
+  `st.dataframe`; el explorador usa tablas HTML y descarga CSV.
 
 ## Estructura
 
@@ -132,8 +171,15 @@ Secretos requeridos (`Settings → Secrets → Actions` y Secrets de Streamlit):
 ├── docs/                   # arquitectura, fuente, metodología, automation, deployment, runbook
 │   └── images/pipeline.png # diagrama exportado del pipeline
 ├── scripts/                # build_analysis, backfill_popularity, inspect_curated
-├── src/                    # auth, search, ingestion, transform, mongo, dashboard_app
+├── src/                    # auth, search, ingestion, transform, mongo
+│   ├── dashboard/          # datos, figuras, componentes, tema y páginas
+│   └── dashboard_app.py    # entrypoint Streamlit (router + filtros globales)
+├── assets/favicon.svg      # favicon propio, sin marcas de terceros
+├── .streamlit/config.toml  # tema negro/morado y colores de series
 ├── tests/diagnostics/      # checks manuales de conexión, conteos y agregaciones
+├── tests/unit/             # pruebas puras del dashboard, con datos ficticios
+├── requirements.txt        # dependencias de ejecución fijadas
+├── requirements-dev.txt    # notebooks y desarrollo
 ├── Dockerfile
 ├── run_ingestion.py        # entrypoint CLI
 └── LICENSE                 # MIT

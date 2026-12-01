@@ -239,7 +239,8 @@ Probadas empíricamente contra la API, no solo documentadas:
 - **Search rechaza `limit > 10`** con `400 Invalid limit` (probado: 10 OK, 20 FAIL).
   `config/settings.yaml` fija `limit: 10`.
 - **`popularity` llega nulo en el 100% de los resultados de search**
-  (3.736 docs verificados). La clave existe pero el valor es `None`.
+  (54.070 docs en `curated_tracks`, verificado 2026-12-01). La clave existe
+  pero el valor es `None`; `preview_url` también es nulo en el 100%.
 - **`GET /v1/tracks?ids=` responde `403 Forbidden`** con estas credenciales,
   por lo que el backfill de `popularity` por ID también está bloqueado.
 - **Conclusión:** con el acceso actual no hay forma de obtener `popularity`

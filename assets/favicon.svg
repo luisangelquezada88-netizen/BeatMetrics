@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="BeatMetrics">
+  <rect width="64" height="64" rx="14" fill="#0B0710"/>
+  <rect x="14" y="33" width="7" height="17" rx="3.5" fill="#B388FF" opacity="0.65"/>
+  <rect x="28.5" y="16" width="7" height="34" rx="3.5" fill="#B388FF"/>
+  <rect x="43" y="26" width="7" height="24" rx="3.5" fill="#B388FF" opacity="0.85"/>
+</svg>

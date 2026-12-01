@@ -33,7 +33,7 @@ App publicada: **https://beatmetric.streamlit.app**
    ```
    Usa exactamente la misma URI del usuario de solo lectura/lectura-escritura
    que creaste en Atlas y **no** cambies `MONGO_DB_NAME`: es la base donde ya
-   están los 35k+ tracks. (`MONGODB_URI`/`MONGODB_DB` también se aceptan.)
+   están los 54k+ tracks. (`MONGODB_URI`/`MONGODB_DB` también se aceptan.)
 4. Deploy. Si más adelante cambias el subdominio (App settings → General →
    *Custom subdomain*), la URL nueva tarda unos minutos en activarse; la vieja
    deja de responder.
