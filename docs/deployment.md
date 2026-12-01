@@ -20,15 +20,26 @@ con `limit_queries: 2` para validar conexión Spotify + Atlas.
 
 ## 3. Streamlit Community Cloud (dashboard, URL pública)
 
+App publicada: **https://beatmetric.streamlit.app**
+
 1. Haz push del repo a GitHub (público para schedule + app gratis ilimitada).
 2. En Streamlit Cloud → New app → repo/rama → main file: `src/dashboard_app.py`.
-3. App settings → Secrets:
+3. App settings → Secrets. El dashboard solo lee de MongoDB, así que únicamente
+   necesita estas dos claves (las de nivel raíz quedan disponibles como
+   variables de entorno, que es como las lee `src/dashboard_app.py`):
    ```toml
-   MONGO_URI = "mongodb+srv://<user>:<pass>@<cluster>/..."
+   MONGO_URI = "mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority"
    MONGO_DB_NAME = "spotify_electronica_colombia"
    ```
-   (El dashboard también acepta `MONGODB_URI`/`MONGODB_DB`.)
-4. Deploy → obtienes `https://<tu-app>.streamlit.app` para compartir.
+   Usa exactamente la misma URI del usuario de solo lectura/lectura-escritura
+   que creaste en Atlas y **no** cambies `MONGO_DB_NAME`: es la base donde ya
+   están los 35k+ tracks. (`MONGODB_URI`/`MONGODB_DB` también se aceptan.)
+4. Deploy. Si más adelante cambias el subdominio (App settings → General →
+   *Custom subdomain*), la URL nueva tarda unos minutos en activarse; la vieja
+   deja de responder.
+
+No hacen falta credenciales de Spotify en Streamlit: la ingesta corre en
+GitHub Actions y el dashboard solo consulta las colecciones ya cargadas.
 
 Límites: ~1 GB RAM (esta app usa <100 MB), duerme tras ~7 días sin visitas
 (despierta en 30–60 s), 1 app privada / ilimitadas públicas.
