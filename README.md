@@ -35,7 +35,7 @@ flowchart LR
     F --> G[Dashboard Streamlit<br/>URL pública]
 
     subgraph Automatización - GitHub Actions
-        H[Cron diario 05:00 UTC<br/>1 job + cursor por query<br/>presupuesto 400 req]
+        H[Cron diario 05:00 UTC<br/>1 job + cursor por query<br/>presupuesto 450 req]
     end
     H -. dispara .-> B
 ```
@@ -99,7 +99,7 @@ python scripts/inspect_curated.py                       # ver un documento de ej
   Detalle: [`docs/automation.md`](docs/automation.md).
 - **Crecimiento:** cada corrida gasta su presupuesto de requests en
   páginas que nunca se pidieron (cursor por query), no en refrescar lo ya
-  capturado. Medido: ~6–7 tracks nuevos por request.
+  capturado. Medido: ~7–8,5 tracks nuevos por request.
 - **Base de datos:** MongoDB Atlas M0 (tier gratuito permanente).
 - **Dashboard:** Streamlit Community Cloud (URL pública).
   Paso a paso: [`docs/deployment.md`](docs/deployment.md).

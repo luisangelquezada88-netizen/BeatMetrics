@@ -14,8 +14,8 @@ Un solo workflow `.github/workflows/ingestion.yml`:
 Un **solo job**, siempre. Dos shards en paralelo (~700 requests en minutos)
 dispararon el baneo de 24 h del 2026-11-16.
 
-Duración: ~400 requests × 2 s ≈ 15 min + escrituras. Consumo mensual
-~450 min, dentro de los 2.000 free (privado) o ilimitado (público).
+Duración: ~450 requests × 2 s ≈ 17 min + escrituras. Consumo mensual
+~500 min, dentro de los 2.000 free (privado) o ilimitado (público).
 
 ## Cómo crece el dataset (importante)
 
@@ -27,17 +27,22 @@ hasta **1.000 tracks por query**. El estado vive en la colección
 |---|---|
 | `next_offset` | Primera página que **no** se ha pedido todavía |
 | `exhausted` | La query devolvió una página corta: no hay más resultados |
-| `last_run_at` | Rotación justa: primero las queries tocadas hace más tiempo |
+| `lifetime_requests` | Requests acumulados: base de la rotación justa |
+| `yield_ewma` | Rendimiento suavizado (tracks nuevos/request) de la query |
 
 Consecuencia: una corrida **nunca relee lo ya capturado**. Antes el daily
 gastaba 292 requests en las mismas 96 queries desde offset 0 y sumaba
 ~7 tracks nuevos; ahora el mismo presupuesto avanza terreno inédito
 (~85–95 % de novedad medido en offsets 500–990).
 
-Crecimiento medido: **6–7 tracks nuevos por request**; con
-`request_budget: 400` son **~2.500–2.800/día**. Los 100.000 se alcanzan en
-**~4 semanas** sin tocar código: el motor solo consume la matriz
+Crecimiento medido: **7–8,5 tracks nuevos por request**; con
+`request_budget: 450` son **~3.400/día**. Los 100.000 se alcanzan en
+**~2 semanas** sin tocar código: el motor solo consume la matriz
 (256 queries × hasta 1.000 tracks = 256k de techo bruto).
+
+La rotación no es solo por antigüedad: cada query guarda su rendimiento
+(`yield_ewma`) y las que traen más novedad reciben hasta el doble de turnos
+que las que solo devuelven duplicados (`dance` rinde 2,4 vs `breakbeat` 9,7).
 
 ## Presupuesto y cuota
 
@@ -46,8 +51,10 @@ Crecimiento medido: **6–7 tracks nuevos por request**; con
   budget_reached` (status verde).
 - `sleep_seconds: 2` entre páginas.
 - Techo observado de la app en Development Mode: ~600 requests/día; al
-  pasarlo responde 429 con `Retry-After` de ~24 h. Subir el presupuesto
-  de 400 → 500 solo si `http_429_count` se mantiene en 0 varios días.
+  pasarlo responde 429 con `Retry-After` de hasta 24 h. Subir el presupuesto
+  de 450 → 500 solo si `http_429_count` se mantiene en 0 varios días.
+- El cliente espera `Retry-After` de hasta 30 min sin abortar; las ventanas
+  medianas (p. ej. 1.362 s) se absorben dentro del timeout de 180 min.
 - Telemetría por corrida en `ingestion_runs`: `total_requests`,
   `http_429_count`, `retry_after_max_seconds`, `stop_reason`,
   `total_inserted_new`, `total_matched_existing`, `queries_exhausted_now`.

@@ -16,7 +16,7 @@ flowchart TD
     F --> G[Token OAuth 2.0 cacheado 1h]
     G --> H[Por query: paginar search<br/>limit=10, offset hasta 990]
 
-    H --> I{429 con<br/>Retry-After mayor 300s?}
+    H --> I{429 con<br/>Retry-After mayor 1800s?}
     I -- Si --> J[Abortar corrida<br/>status=quota_exhausted<br/>cursor guardado]
     I -- No --> K[429/5xx: backoff + reintento]
 
@@ -42,8 +42,11 @@ flowchart TD
   **no pedida**. Una corrida nunca relee terreno conocido.
 - El pipeline anterior se detenía en el offset 490: toda query ya ejecutada
   reanuda en 500, donde la novedad medida es de 85-100%.
-- Presupuesto: `request_budget` (400) requests por corrida, un solo job.
-  Rendimiento medido: ~6-7 tracks nuevos por request.
+- Presupuesto: `request_budget` (450) requests por corrida, un solo job.
+  Rendimiento medido: ~7–8,5 tracks nuevos por request.
+- Rotación por mérito: `lifetime_requests` garantiza que ninguna query quede
+  sin turno y `yield_ewma` adelanta hasta 10 requests a las que más novedad
+  aportan (medido: `breakbeat` 9,7 vs `dance` 2,4 nuevos/request).
 
 ## Reglas verificadas contra la API (2026-09)
 

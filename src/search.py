@@ -15,7 +15,7 @@ class SpotifySearchError(Exception):
 
 
 class SpotifyQuotaExhausted(SpotifySearchError):
-    """429 con Retry-After abusivo (>5 min): la app quedó baneada por horas.
+    """429 con Retry-After abusivo (>30 min): la app quedó baneada por horas.
 
     Dormir el Retry-After completo colgaría el job (hasta 24 h). Se aborta
     la corrida guardando el progreso parcial en vez de quemar timeout de GHA.
@@ -27,7 +27,9 @@ class SpotifyQuotaExhausted(SpotifySearchError):
 
 
 # Tope de espera por reintento: más que esto = baneo largo, no ventana corta.
-MAX_RETRY_WAIT_SECONDS = 300
+# 1800 s (30 min) absorbe las ventanas medianas (p. ej. Retry-After de 1362 s)
+# dentro del timeout de 180 min del job; los baneos de horas siguen abortando.
+MAX_RETRY_WAIT_SECONDS = 1800
 
 # Telemetría de throttling: permite saber si el presupuesto diario está
 # rozando el techo de cuota de la app sin esperar a que aparezca un baneo.

@@ -65,12 +65,16 @@ def main() -> None:
                 f"{str(run.get('stop_reason') or '-'):>18}"
             )
 
-        # Proyección con el rendimiento de la corrida más reciente del motor
-        # nuevo (las que traen request_budget), no con el histórico viejo.
-        reference = next((r for r in runs if r.get("request_budget")), runs[0])
+        # Proyección con la última corrida real del motor nuevo (las de
+        # smoke test traen <50 requests y distorsionarían el cálculo).
+        reference = next(
+            (r for r in runs
+             if r.get("request_budget") and (r.get("total_requests") or 0) >= 50),
+            next((r for r in runs if r.get("request_budget")), runs[0]),
+        )
         req = reference.get("total_requests") or 0
         ratio = ((reference.get("total_inserted_new") or 0) / req) if req else 0
-        budget = reference.get("request_budget") or 400
+        budget = reference.get("request_budget") or 450
         per_run = ratio * budget
         print(f"\nRendimiento de referencia        : {ratio:.2f} nuevos/request "
               f"× {budget} requests = {per_run:,.0f} nuevos/corrida")

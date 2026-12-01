@@ -100,6 +100,16 @@ def upsert_query_cursor(
     collection.update_one({"query": query}, update, upsert=True)
 
 
+def set_query_cursor_fields(query: str, fields: dict) -> None:
+    """Actualiza campos sueltos del cursor sin tocar next_offset/exhausted.
+
+    Se usa para telemetría de rendimiento (`yield_ewma`), que se calcula
+    cuando la query ya terminó su tanda de páginas en la corrida.
+    """
+    collection = get_collection(CURSORS_COLLECTION)
+    collection.update_one({"query": query}, {"$set": fields}, upsert=False)
+
+
 def insert_one_document(collection_name: str, document: dict):
     collection = get_collection(collection_name)
     result = collection.insert_one(document)

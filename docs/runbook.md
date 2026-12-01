@@ -23,23 +23,28 @@
    `python -c "from src.mongo import get_collection; get_collection('query_cursors').drop()"`.
    El sembrado pone en 0 las queries nunca pedidas y en 500 las ya
    ejecutadas por el pipeline viejo (nunca pasó de 490).
+5. Si una query quedó con `yield_ewma` bajo por una racha mala y quieres
+   devolverla a la rotación normal, borra solo ese campo:
+   `db.query_cursors.updateMany({}, {"$unset": {"yield_ewma": ""}})`.
+   La próxima corrida recalcula el rendimiento desde cero.
 
 ## Subir el presupuesto de requests
 
 `request_budget` en `config/settings.yaml` (o `--request-budget`, o el input
-`request_budget` del workflow). Secuencia segura: 400 → 450 → 500, subiendo
-solo si `http_429_count` se mantiene en 0 durante varios días. Por encima de
-~600 requests/día la app responde 429 con `Retry-After` de hasta 24 h.
+`request_budget` del workflow). Estado actual: **450**. Secuencia segura:
+450 → 500, subiendo solo si `http_429_count` se mantiene en 0 durante varios
+días. Por encima de ~600 requests/día la app responde 429 con `Retry-After`
+de hasta 24 h.
 
 ## 429 Too Many Requests
 
-El cliente respeta `Retry-After` hasta 300 s con backoff. Dos casos:
+El cliente respeta `Retry-After` hasta 1.800 s (30 min) con backoff. Dos casos:
 
-- **429 normal**: reintenta solo y sigue. Si ves varios seguidos, sube
-  `sleep_seconds` en `config/settings.yaml` (p. ej. a 2) o baja
-  `request_budget`.
-- **429 con Retry-After gigante (>300 s, p. ej. 85000 s)**: es baneo de cuota
-  de ~24 h, no ventana corta. La corrida aborta sola con
+- **429 normal o ventana mediana** (hasta 30 min): espera y sigue. Si ves
+  varios seguidos, sube `sleep_seconds` en `config/settings.yaml` (p. ej. a 2)
+  o baja `request_budget`.
+- **429 con Retry-After gigante (>1.800 s, p. ej. 85.000 s)**: es baneo de
+  cuota de ~24 h, no ventana corta. La corrida aborta sola con
   `status: quota_exhausted` guardando progreso y cursor (los upserts ya
   hechos no se pierden, y al día siguiente continúa donde quedó). No
   re-dispates de inmediato: espera al cron del día siguiente.

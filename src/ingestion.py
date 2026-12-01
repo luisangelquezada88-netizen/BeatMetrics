@@ -18,12 +18,24 @@ from src.mongo import (
     get_collection,
     get_query_cursors,
     insert_one_document,
+    set_query_cursor_fields,
     upsert_many_tracks,
     upsert_query_cursor,
 )
 
 
 logger = get_logger(__name__)
+
+# Rendimiento histórico por query (tracks nuevos / request). Se suaviza con
+# EWMA para que una sola corrida mala no condene a la query. Las queries sin
+# historial usan el valor neutro, así que el primer día no cambia nada.
+YIELD_BASELINE = 7.0
+YIELD_SMOOTHING = 0.5
+# Máximo adelanto/atraso que puede dar el rendimiento, en requests. Con 10
+# (una visita completa de 10 páginas) las queries de alto rendimiento reciben
+# el doble de turnos que las de bajo rendimiento, sin dejarlas sin turno.
+YIELD_TILT_REQUESTS = 10.0
+YIELD_TILT_RANGE = 2.5
 
 
 def build_queries(mode: str = "full") -> list[str]:
@@ -95,15 +107,34 @@ def _seed_query_cursors(queries: list[str], max_offset: int) -> dict[str, dict]:
     return get_query_cursors()
 
 
-def _order_queries(queries: list[str], cursors: dict[str, dict]) -> list[str]:
-    """Rotación justa: primero las queries tocadas hace más tiempo.
+def _smooth_yield(previous, sample: float) -> float:
+    """EWMA del rendimiento de una query (nuevos/request)."""
+    if not isinstance(previous, (int, float)):
+        return round(sample, 3)
+    smoothed = float(previous) * (1 - YIELD_SMOOTHING) + sample * YIELD_SMOOTHING
+    return round(smoothed, 3)
 
-    Evita que las primeras de la matriz consuman siempre el presupuesto.
+
+def _order_queries(queries: list[str], cursors: dict[str, dict]) -> list[str]:
+    """Rotación justa, con inclinación por rendimiento medido.
+
+    Base: primero las queries con menos requests acumulados, para que ninguna
+    se quede sin turno. Encima, el rendimiento histórico (yield_ewma) adelanta
+    hasta YIELD_TILT_REQUESTS a las queries que traen más tracks nuevos por
+    request y atrasa las que solo devuelven duplicados. Medido 2026-12:
+    `breakbeat` rinde 9,7 nuevos/request y `dance` 2,4.
     """
     def sort_key(query: str):
         cursor = cursors.get(query, {})
+        served = float(cursor.get("lifetime_requests") or 0)
+        yield_ewma = cursor.get("yield_ewma")
+        if isinstance(yield_ewma, (int, float)):
+            tilt = (float(yield_ewma) - YIELD_BASELINE) / YIELD_TILT_RANGE
+            tilt = max(-1.0, min(1.0, tilt)) * YIELD_TILT_REQUESTS
+        else:
+            tilt = 0.0
         return (
-            cursor.get("last_run_at") or "",
+            served - tilt,
             cursor.get("next_offset") or 0,
             query,
         )
@@ -143,7 +174,7 @@ def run_ingestion(
     pages_cap = pages_per_query or int(settings["spotify"].get("pages_per_query_run", 10))
     env_budget = os.getenv("REQUEST_BUDGET")
     budget = request_budget or (
-        int(env_budget) if env_budget else int(settings["spotify"].get("request_budget", 400))
+        int(env_budget) if env_budget else int(settings["spotify"].get("request_budget", 450))
     )
     if min_popularity is None:
         min_popularity = int(settings["project"].get("min_popularity", 0))
@@ -343,6 +374,14 @@ def run_ingestion(
 
             time.sleep(sleep_seconds)
 
+        query_yield = (query_inserted / query_requests) if query_requests else 0.0
+        if query_requests:
+            set_query_cursor_fields(query, {
+                "yield_ewma": _smooth_yield(cursor_doc.get("yield_ewma"), query_yield),
+                "yield_samples": int(cursor_doc.get("yield_samples") or 0) + 1,
+                "yield_updated_at": datetime.now(UTC).isoformat(),
+            })
+
         if query_requests == 0:
             failed_queries += 1
 
@@ -355,6 +394,7 @@ def run_ingestion(
             "upserts_executed": query_upserts,
             "inserted_new": query_inserted,
             "matched_existing": query_matched,
+            "yield": round(query_yield, 2),
             "exhausted": query_exhausted,
         })
         total_queries += 1

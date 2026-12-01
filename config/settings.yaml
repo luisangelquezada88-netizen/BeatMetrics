@@ -47,8 +47,8 @@ settings:
     # Con limit=10 el último offset útil es 990.
     max_search_offset: 990
     # Presupuesto por corrida. La app en Development Mode banea ~24 h al pasar
-    # de ~600 requests diarios: se sube gradualmente (300 -> 400 -> 500).
-    request_budget: 400
+    # de ~600 requests diarios: se sube gradualmente (400 -> 450 -> 500).
+    request_budget: 450
     # Páginas por query y por corrida (10 páginas = 100 requests = 1.000 tracks).
     pages_per_query_run: 10
     sleep_seconds: 2
