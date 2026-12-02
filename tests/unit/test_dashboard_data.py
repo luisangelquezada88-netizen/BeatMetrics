@@ -7,8 +7,7 @@ import unittest
 from src.dashboard.data import (
     apply_filters,
     artist_concentration,
-    artist_pairs,
-    build_artist_graph,
+    build_word_graph,
     duration_by_term,
     format_counts,
     percentile,
@@ -16,6 +15,7 @@ from src.dashboard.data import (
     term_year_links,
     tokenize_text,
     top_words,
+    word_pairs,
     year_counts,
 )
 
@@ -24,6 +24,7 @@ def make_track(
     *,
     track_id: str = "t1",
     track_name: str = "Track",
+    album_name: str = "Album",
     artists: list[str] | None = None,
     artist_ids: list[str] | None = None,
     year: int | None = 2023,
@@ -38,7 +39,7 @@ def make_track(
     return {
         "track_id": track_id,
         "track_name": track_name,
-        "album_name": "Album",
+        "album_name": album_name,
         "album_id": "a1",
         "artist_names": artists,
         "artist_ids": artist_ids or [f"id-{name}" for name in artists],
@@ -126,21 +127,32 @@ class DataLayerTests(unittest.TestCase):
         self.assertEqual(years, [2023])
         self.assertEqual(links[0]["value"], 2)
 
-    def test_artist_pairs_and_graph(self):
+    def test_word_pairs_and_graph(self):
         tracks = [
-            make_track(track_id="1", artists=["A", "B"]),
-            make_track(track_id="2", artists=["A", "B"]),
-            make_track(track_id="3", artists=["B", "C"]),
+            make_track(track_id="1", track_name="Cosmic Journey", album_name="Cosmic Journey"),
+            make_track(track_id="2", track_name="Cosmic Journey", album_name="Cosmic Journey"),
+            make_track(track_id="3", track_name="Dream Journey", album_name="Dream Journey"),
         ]
-        pairs = artist_pairs(tracks, min_tracks=2)
-        self.assertEqual(sorted(pairs), [("A", "B", 2)])
+        pairs = word_pairs(tracks, min_tracks=1)
+        self.assertIn(("cosmic", "journey", 2), pairs)
+        self.assertIn(("dream", "journey", 1), pairs)
 
-        pairs = artist_pairs(tracks, min_tracks=1)
-        graph = build_artist_graph(pairs, top_nodes=3)
+        graph = build_word_graph(pairs, top_nodes=3)
         self.assertIsNotNone(graph)
         self.assertEqual(graph["n_nodes"], 3)
-        self.assertEqual(graph["n_edges"], 2)
+        self.assertGreaterEqual(graph["n_edges"], 2)
         self.assertTrue(all(0 <= node["x"] <= 1 for node in graph["nodes"]))
+
+    def test_word_graph_excludes_requested_terms_and_artist_names(self):
+        tracks = [
+            make_track(
+                track_id="1",
+                track_name="Trance House Techno Mix Vol Essential Reguetón Reggaeton Guarachas",
+                album_name="Trance House",
+                artists=["Armin van Buuren"],
+            )
+        ]
+        self.assertEqual(word_pairs(tracks, min_tracks=1), [])
 
     def test_concentration_and_percentile(self):
         tracks = [

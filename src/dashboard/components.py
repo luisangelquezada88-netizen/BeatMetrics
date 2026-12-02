@@ -23,7 +23,6 @@ def hero() -> None:
           <div class="bm-badges">
             <span class="bm-badge">Datos: Spotify Web API</span>
             <span class="bm-badge">Captura diaria</span>
-            <span class="bm-badge">Lectura descriptiva, no consumo</span>
           </div>
         </div>
         """,
@@ -127,12 +126,12 @@ def empty_state(message: str) -> None:
 def kpi_cards(kpis: dict[str, Any], stale: int = 0) -> None:
     col1, col2, col3, col4 = st.columns(4)
     col1.metric(
-        "Tracks analizados",
+        "Tracks analizados únicos",
         fmt_int(kpis["tracks"]),
         delta=f"{fmt_int(stale)} pendientes" if stale else None,
         delta_color="off",
         border=True,
-        help="Documentos en analysis_tracks después de los filtros. El delta es la diferencia con curated_tracks.",
+        help="Documentos únicos en analysis_tracks después de los filtros. El delta es la diferencia con curated_tracks.",
         chart_data=kpis.get("spark") or None,
         chart_type="bar",
     )

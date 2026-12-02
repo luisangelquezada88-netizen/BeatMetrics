@@ -363,57 +363,93 @@ def status_figure(rows: list[tuple[str, int]]) -> go.Figure:
     return theme.apply_plotly_style(fig, height=280)
 
 
-def artist_network_figure(graph: dict[str, Any]) -> go.Figure:
+def word_network_figure(graph: dict[str, Any]) -> go.Figure:
     edges = graph["edges"]
     nodes = graph["nodes"]
     fig = go.Figure()
 
-    edge_x: list[float | None] = []
-    edge_y: list[float | None] = []
-    edge_text: list[str | None] = []
-    for edge in edges:
-        edge_x += [edge["x"], edge["x2"], None]
-        edge_y += [edge["y"], edge["y2"], None]
-        edge_text += [f"{edge['source']} + {edge['target']}: {edge['weight']} tracks", None, None]
-
-    fig.add_trace(go.Scatter(
-        x=edge_x,
-        y=edge_y,
-        mode="lines",
-        line=dict(color=theme.rgba(theme.ACCENT, 0.16), width=1),
-        text=edge_text,
-        hoverinfo="text",
-        showlegend=False,
-    ))
+    # White edges, grouped by weight so the strongest bridges are visibly
+    # thicker. A single translucent accent line disappears on the dark theme.
+    for low, high, width, alpha in [
+        (1, 2, 1.3, 0.55),
+        (3, 4, 1.9, 0.70),
+        (5, 9, 2.5, 0.85),
+        (10, 10 ** 9, 3.3, 1.00),
+    ]:
+        subset = [edge for edge in edges if low <= edge["weight"] <= high]
+        if not subset:
+            continue
+        edge_x: list[float | None] = []
+        edge_y: list[float | None] = []
+        edge_text: list[str | None] = []
+        for edge in subset:
+            edge_x += [edge["x"], edge["x2"], None]
+            edge_y += [edge["y"], edge["y2"], None]
+            edge_text += [
+                f"{edge['source']} + {edge['target']}: {edge['weight']} tracks",
+                None,
+                None,
+            ]
+        fig.add_trace(go.Scatter(
+            x=edge_x,
+            y=edge_y,
+            mode="lines",
+            line=dict(color=f"rgba(255,255,255,{alpha})", width=width),
+            text=edge_text,
+            hoverinfo="text",
+            showlegend=False,
+        ))
 
     max_degree = max((node["degree"] for node in nodes), default=1)
-    sizes = [10 + 28 * math.sqrt(node["degree"] / max_degree) for node in nodes]
-    names = [node["name"] for node in nodes]
-    labels = [
-        node["name"] if index < 12 else ""
-        for index, node in enumerate(nodes)
-    ]
+    sizes = [15 + 34 * math.sqrt(node["degree"] / max_degree) for node in nodes]
     fig.add_trace(go.Scatter(
         x=[node["x"] for node in nodes],
         y=[node["y"] for node in nodes],
-        mode="markers+text",
+        mode="markers",
         marker=dict(
             size=sizes,
             color=[node["color"] for node in nodes],
-            line=dict(color=theme.BG, width=1.5),
-            opacity=0.96,
+            line=dict(color="rgba(255,255,255,0.9)", width=1.4),
+            opacity=0.97,
         ),
-        text=labels,
-        textposition="top center",
-        textfont=dict(color=theme.TEXT, size=10),
         customdata=[[node["name"], node["degree"]] for node in nodes],
-        hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]} co-creditaciones<extra></extra>",
+        hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]} co-ocurrencias<extra></extra>",
         showlegend=False,
     ))
+
+    # Labels are annotations, not marker text, so they can be offset outward
+    # from each node and do not collide as easily as a single text trace.
+    for node in nodes:
+        dx = node["x"] - 0.5
+        dy = node["y"] - 0.5
+        if abs(dx) > abs(dy):
+            xshift = 13 if dx >= 0 else -13
+            yshift = 0
+            xanchor = "left" if dx >= 0 else "right"
+            yanchor = "middle"
+        else:
+            xshift = 0
+            yshift = 13 if dy >= 0 else -13
+            xanchor = "center"
+            yanchor = "bottom" if dy >= 0 else "top"
+        fig.add_annotation(
+            x=node["x"],
+            y=node["y"],
+            text=node["name"],
+            showarrow=False,
+            xshift=xshift,
+            yshift=yshift,
+            xanchor=xanchor,
+            yanchor=yanchor,
+            font=dict(color=theme.TEXT, size=9.5),
+            bgcolor="rgba(11,7,16,0.55)",
+            borderpad=1,
+        )
+
     fig.update_layout(
-        xaxis=dict(visible=False, range=[0, 1]),
-        yaxis=dict(visible=False, range=[0, 1]),
+        xaxis=dict(visible=False, range=[-0.04, 1.04]),
+        yaxis=dict(visible=False, range=[-0.06, 1.06]),
         hovermode="closest",
-        margin=dict(l=0, r=0, t=12, b=0),
+        margin=dict(l=18, r=18, t=24, b=18),
     )
-    return theme.apply_plotly_style(fig, height=480)
+    return theme.apply_plotly_style(fig, height=680)

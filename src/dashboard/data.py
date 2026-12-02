@@ -9,6 +9,7 @@ verified locally while remaining fully compatible with Streamlit Cloud.
 from __future__ import annotations
 
 import math
+import random
 import re
 import statistics
 from collections import Counter, defaultdict
@@ -44,6 +45,27 @@ FORMAT_PATTERNS = {
     "Live": r"\blive\b",
     "Instrumental": r"\binstrumental\b",
     "Bootleg": r"\bbootleg\b",
+}
+
+# Words the user explicitly asked to keep out of the word graph. Search terms,
+# formats, artist names and pure numbers are filtered dynamically as well.
+WORD_GRAPH_EXCLUDED = {
+    # Requested genre/format noise.
+    "trance", "vol", "essential", "essentials", "house", "mix", "mixes", "techno",
+    "reguetón", "regueton", "reggaeton", "reggaetón", "guaracha", "guarachas",
+    "asot", "remix", "remixes", "extended", "original", "radio",
+    "edit", "version", "feat", "ft", "live", "official",
+    "mastered", "remastered", "hits", "anthems", "soundtrack", "sampler",
+    "anniversary", "weekender", "wve", "rework", "selected",
+    # Generic lyric/function words that dominated the first word graph.
+    "come", "has", "here", "let", "around", "want", "wanna", "hold", "stay",
+    "give", "better", "when", "where", "welcome", "always", "close", "tonight",
+    "leave", "look", "lose", "find", "every", "closer", "moving", "yourself",
+    "ready", "ground", "floor", "have", "stop", "alone", "turn", "take", "make",
+    "know", "feel", "down", "back", "out", "one", "life", "love", "night",
+    "time", "into", "over", "under", "again", "still", "just", "like", "need",
+    "never", "what", "with", "from", "exclusive", "highlights", "superordinate",
+    "incl", "defected", "parigo",
 }
 
 
@@ -313,13 +335,38 @@ def artist_concentration(tracks: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return {"points": points, "gini": gini, "top1": top1, "top10": top10}
 
 
-def artist_pairs(
+def word_pairs(
     tracks: Iterable[dict[str, Any]], min_tracks: int = 2
 ) -> list[tuple[str, str, int]]:
+    """Co-occurring words in a track's title and album, counted by track.
+
+    Excludes search terms, format words, artist-name tokens, pure numbers and
+    the explicit list requested for the dashboard. Pair weight is the number of
+    distinct tracks where the two words appear together.
+    """
+    tracks = list(tracks)
+    search_tokens = {
+        token
+        for track in tracks
+        for token in tokenize_text(track.get("search_term") or "")
+    }
+    artist_tokens = {
+        token
+        for track in tracks
+        for name in (track.get("artist_names") or [])
+        for token in tokenize_text(name)
+    }
+    excluded = WORD_GRAPH_EXCLUDED | search_tokens | artist_tokens
     counter = Counter()
     for track in tracks:
-        names = sorted({name for name in (track.get("artist_names") or []) if name})
-        for a, b in combinations(names, 2):
+        tokens = [
+            token
+            for field in ("track_name", "album_name")
+            for token in tokenize_text(track.get(field) or "")
+            if token not in excluded and not token.isdigit()
+        ]
+        unique = sorted(set(tokens))
+        for a, b in combinations(unique, 2):
             counter[(a, b)] += 1
     return [
         (a, b, weight)
@@ -328,26 +375,26 @@ def artist_pairs(
     ]
 
 
-def _force_layout(graph: nx.Graph, iterations: int = 90) -> dict[str, tuple[float, float]]:
+def _force_layout(graph: nx.Graph, iterations: int = 180) -> dict[str, tuple[float, float]]:
     """Deterministic Fruchterman–Reingold layout without NumPy.
 
     The graphs shown here have at most ~80 nodes, so the O(n²) repulsion is
-    cheap. Edge weights pull co-credited artists together.
+    cheap. The layout is deliberately spread out: overlapping nodes hide the
+    edges and labels that make the network readable.
     """
     nodes = list(graph.nodes)
     count = len(nodes)
     if count == 1:
         return {nodes[0]: (0.5, 0.5)}
 
-    positions: dict[str, list[float]] = {}
-    for index, node in enumerate(nodes):
-        angle = 2 * math.pi * index / count
-        positions[node] = [math.cos(angle), math.sin(angle)]
-
-    area = 1.0
+    randomizer = random.Random(42)
+    positions = {
+        node: [randomizer.uniform(-0.85, 0.85), randomizer.uniform(-0.85, 0.85)]
+        for node in nodes
+    }
+    area = 5.5
     k = math.sqrt(area / count)
-    temperature = 0.18
-    for _ in range(iterations):
+    for step in range(iterations):
         displacement = {node: [0.0, 0.0] for node in nodes}
         for i, left in enumerate(nodes):
             lx, ly = positions[left]
@@ -355,7 +402,7 @@ def _force_layout(graph: nx.Graph, iterations: int = 90) -> dict[str, tuple[floa
                 rx, ry = positions[right]
                 dx, dy = lx - rx, ly - ry
                 distance = math.hypot(dx, dy) or 0.001
-                force = (k * k) / distance
+                force = (k * k) / distance * 1.25
                 ux, uy = dx / distance, dy / distance
                 displacement[left][0] += ux * force
                 displacement[left][1] += uy * force
@@ -367,27 +414,60 @@ def _force_layout(graph: nx.Graph, iterations: int = 90) -> dict[str, tuple[floa
             bx, by = positions[b]
             dx, dy = ax - bx, ay - by
             distance = math.hypot(dx, dy) or 0.001
-            force = (distance * distance) / k
-            weight = max(0.5, min(3.0, float(data.get("weight", 1)) / 3))
+            weight = 0.55 + 0.45 * math.log1p(float(data.get("weight", 1)))
+            force = (distance * distance) / k * weight
             ux, uy = dx / distance, dy / distance
-            displacement[a][0] -= ux * force * weight
-            displacement[a][1] -= uy * force * weight
-            displacement[b][0] += ux * force * weight
-            displacement[b][1] += uy * force * weight
+            displacement[a][0] -= ux * force
+            displacement[a][1] -= uy * force
+            displacement[b][0] += ux * force
+            displacement[b][1] += uy * force
 
+        temperature = 0.38 * (1 - step / iterations) + 0.005
         for node in nodes:
             dx, dy = displacement[node]
             length = math.hypot(dx, dy) or 0.001
-            step = min(length, temperature)
-            positions[node][0] += dx / length * step
-            positions[node][1] += dy / length * step
-        temperature *= 0.94
+            move = min(length, temperature)
+            positions[node][0] += dx / length * move
+            positions[node][1] += dy / length * move
 
     return {node: (value[0], value[1]) for node, value in positions.items()}
 
 
-def build_artist_graph(
-    pairs: list[tuple[str, str, int]], top_nodes: int = 40
+def _separate_positions(
+    positions: dict[str, tuple[float, float]], min_distance: float = 0.105
+) -> dict[str, tuple[float, float]]:
+    """Push overlapping nodes apart in normalized [0, 1] coordinates."""
+    nodes = list(positions)
+    values = {node: [positions[node][0], positions[node][1]] for node in nodes}
+    for _ in range(80):
+        moved = False
+        for i, left in enumerate(nodes):
+            for right in nodes[i + 1:]:
+                lx, ly = values[left]
+                rx, ry = values[right]
+                dx, dy = lx - rx, ly - ry
+                distance = math.hypot(dx, dy) or 0.001
+                if distance >= min_distance:
+                    continue
+                push = (min_distance - distance) / 2 + 0.001
+                ux, uy = dx / distance, dy / distance
+                values[left][0] += ux * push
+                values[left][1] += uy * push
+                values[right][0] -= ux * push
+                values[right][1] -= uy * push
+                moved = True
+        for node in nodes:
+            values[node][0] = max(0.015, min(0.985, values[node][0]))
+            values[node][1] = max(0.015, min(0.985, values[node][1]))
+        if not moved:
+            break
+    return {node: (value[0], value[1]) for node, value in values.items()}
+
+
+def build_word_graph(
+    pairs: list[tuple[str, str, int]],
+    top_nodes: int = 40,
+    seed_edges: int = 8,
 ) -> dict[str, Any] | None:
     graph = nx.Graph()
     for a, b, weight in pairs:
@@ -399,11 +479,67 @@ def build_artist_graph(
         node: sum(data["weight"] for _, _, data in graph.edges(node, data=True))
         for node in graph.nodes
     }
-    selected = sorted(weighted_degree, key=weighted_degree.get, reverse=True)[:top_nodes]
-    subgraph = graph.subgraph(selected).copy()
+    edge_weights = {
+        tuple(sorted((a, b))): data["weight"]
+        for a, b, data in graph.edges(data=True)
+    }
+    neighbors: dict[str, list[tuple[str, int]]] = defaultdict(list)
+    for (a, b), weight in edge_weights.items():
+        neighbors[a].append((b, weight))
+        neighbors[b].append((a, weight))
+
+    # Start from the strongest bridges, then expand to their strongest
+    # neighbours. This produces a connected, reference-style network instead of
+    # a set of isolated top-degree words.
+    selected: list[str] = []
+    seen: set[str] = set()
+    for (a, b), _ in sorted(edge_weights.items(), key=lambda item: item[1], reverse=True)[:seed_edges]:
+        for node in (a, b):
+            if node not in seen:
+                seen.add(node)
+                selected.append(node)
+
+    for seed in list(selected):
+        for neighbor, _ in sorted(neighbors[seed], key=lambda item: item[1], reverse=True):
+            if len(selected) >= top_nodes:
+                break
+            if neighbor not in seen:
+                seen.add(neighbor)
+                selected.append(neighbor)
+
+    for node, _ in sorted(weighted_degree.items(), key=lambda item: item[1], reverse=True):
+        if len(selected) >= top_nodes:
+            break
+        if node not in seen:
+            seen.add(node)
+            selected.append(node)
+
+    selected_set = set(selected)
+    subgraph = nx.Graph()
+    for (a, b), weight in edge_weights.items():
+        if a in selected_set and b in selected_set:
+            subgraph.add_edge(a, b, weight=weight)
     subgraph.remove_nodes_from([node for node in subgraph.nodes if subgraph.degree(node) == 0])
     if subgraph.number_of_edges() == 0:
         return None
+
+    while nx.number_connected_components(subgraph) > 1:
+        components = list(nx.connected_components(subgraph))
+        component_of = {
+            node: index for index, component in enumerate(components) for node in component
+        }
+        bridges = [
+            (weight, a, b)
+            for (a, b), weight in edge_weights.items()
+            if a in selected_set and b in selected_set
+            and component_of.get(a) is not None
+            and component_of.get(b) is not None
+            and component_of[a] != component_of[b]
+        ]
+        if not bridges:
+            break
+        weight, a, b = max(bridges)
+        subgraph.add_edge(a, b, weight=weight)
 
     try:
         communities = list(nx.algorithms.community.greedy_modularity_communities(
@@ -418,7 +554,7 @@ def build_artist_graph(
 
     # A small deterministic force layout in pure Python. NetworkX's
     # spring_layout imports NumPy, which is blocked by the local Windows policy.
-    positions = _force_layout(subgraph, iterations=90)
+    positions = _force_layout(subgraph, iterations=180)
     xs = [positions[node][0] for node in subgraph.nodes]
     ys = [positions[node][1] for node in subgraph.nodes]
     x_min, x_max = min(xs), max(xs)
@@ -426,10 +562,11 @@ def build_artist_graph(
     x_range = x_max - x_min or 1.0
     y_range = y_max - y_min or 1.0
     positions = {
-        node: (0.06 + 0.88 * (x - x_min) / x_range,
-               0.06 + 0.88 * (y - y_min) / y_range)
+        node: (0.04 + 0.92 * (x - x_min) / x_range,
+               0.04 + 0.92 * (y - y_min) / y_range)
         for node, (x, y) in positions.items()
     }
+    positions = _separate_positions(positions, min_distance=0.105)
 
     nodes = [
         {

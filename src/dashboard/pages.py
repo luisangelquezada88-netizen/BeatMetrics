@@ -22,8 +22,7 @@ from src.dashboard.data import (
     apply_filters,
     artist_concentration,
     artist_counts,
-    artist_pairs,
-    build_artist_graph,
+    build_word_graph,
     capture_daily,
     collaboration_distribution,
     collection_counts,
@@ -41,6 +40,7 @@ from src.dashboard.data import (
     term_counts,
     term_year_links,
     top_words,
+    word_pairs,
     year_counts,
 )
 
@@ -71,10 +71,6 @@ def _chart(fig: Any, key: str | None = None) -> None:
 def panorama(tracks: list[dict[str, Any]]) -> None:
     filtered = _filtered(tracks)
     st.markdown("## Panorama del catálogo")
-    st.caption(
-        "Una lectura descriptiva del corpus capturado. No es una medición de consumo, "
-        "de popularidad ni del mercado musical colombiano."
-    )
     if not filtered:
         empty_state("No hay tracks con los filtros seleccionados. Restablece los filtros en la barra lateral.")
         return
@@ -180,43 +176,46 @@ def catalog(tracks: list[dict[str, Any]]) -> None:
         min_tracks = st.select_slider(
             "Mínimo de tracks por par",
             options=[1, 2, 3, 5, 8],
-            value=2,
+            value=1,
             key="bm_min_pair",
-            help="Un par con un solo track es ruido; súbelo para ver solo relaciones repetidas.",
+            help="Con 1 se ve la red completa; súbelo para quedarse solo con pares repetidos.",
         )
     with control2:
         top_nodes = st.select_slider(
-            "Artistas visibles en la red",
-            options=[30, 40, 60, 80],
+            "Palabras visibles en la red",
+            options=[30, 40, 50, 60],
             value=40,
             key="bm_top_nodes",
             help="Se seleccionan por grado ponderado; el resto se omite para evitar un hairball.",
         )
 
-    pairs = artist_pairs(filtered, min_tracks=min_tracks)
-    graph = build_artist_graph(pairs, top_nodes=top_nodes)
+    pairs = word_pairs(filtered, min_tracks=min_tracks)
+    graph = build_word_graph(pairs, top_nodes=top_nodes)
     terms, years, links = term_year_links(filtered, top_terms=12)
 
     section(
-        "Co-ocurrencia y composición",
-        "Izquierda: artistas co-acreditados. Derecha: términos de búsqueda hacia años. "
-        "La red es simétrica; el Sankey sí tiene una dirección de lectura.",
+        "Lenguaje y composición",
+        "Izquierda: palabras que co-aparecen en títulos y álbumes. Derecha: términos de "
+        "búsqueda hacia años. La red es simétrica; el Sankey sí tiene una dirección de lectura.",
     )
     left, right = st.columns([7, 5])
     with left:
-        st.markdown("#### ¿Qué artistas aparecen juntos?")
+        st.markdown("#### ¿Qué palabras aparecen juntas?")
         if graph:
-            _chart(figures.artist_network_figure(graph), key="artist_network")
+            _chart(figures.word_network_figure(graph), key="word_network")
             note(
-                f"{fmt_int(graph['n_edges'])} aristas entre {fmt_int(graph['n_nodes'])} artistas · "
+                f"{fmt_int(graph['n_edges'])} aristas entre {fmt_int(graph['n_nodes'])} palabras · "
                 f"{fmt_int(len(pairs))} pares con ≥{min_tracks} track(s). "
-                "Tamaño = co-creditaciones; color = comunidad detectada."
+                "La red parte de los pares más fuertes y se expande a palabras vecinas; "
+                "las líneas blancas comunican los pares."
             )
         else:
-            empty_state("No hay pares de artistas con este mínimo. Baja el filtro o amplía los años.")
+            empty_state("No hay pares de palabras con este mínimo. Baja el filtro o amplía los años.")
         st.caption(
-            "Co-creditación = ambos nombres aparecen en `artists` del mismo track. "
-            "No implica colaboración artística, dirección ni popularidad."
+            "Se excluyen términos de género y formato (trance, house, techno, mix, vol, "
+            "essential, etc.), reguetón, reggaeton, guarachas, nombres de artistas, números "
+            "y palabras funcionales. La arista significa que las dos palabras aparecen en el "
+            "título o álbum del mismo track; no es una relación musical."
         )
     with right:
         st.markdown("#### ¿Cómo se reparte el corpus?")
@@ -227,14 +226,14 @@ def catalog(tracks: list[dict[str, Any]]) -> None:
             empty_state("No hay enlaces término–año para los filtros actuales.")
 
     if pairs:
-        with st.expander("Ver tabla de pares más frecuentes"):
+        with st.expander("Ver tabla de pares de palabras más frecuentes"):
             pair_rows = [
-                {"artist_a": a, "artist_b": b, "tracks": weight}
+                {"word_a": a, "word_b": b, "tracks": weight}
                 for a, b, weight in sorted(pairs, key=lambda item: item[2], reverse=True)[:40]
             ]
             html_table(
                 pair_rows,
-                [("artist_a", "Artista A"), ("artist_b", "Artista B"), ("tracks", "Tracks juntos")],
+                [("word_a", "Palabra A"), ("word_b", "Palabra B"), ("tracks", "Tracks juntos")],
             )
 
     st.divider()

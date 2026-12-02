@@ -86,12 +86,14 @@ notebooks o desarrollo local, instala también `requirements-dev.txt`.
 | Página | Contenido |
 |---|---|
 | **Panorama** | KPIs con contexto, cobertura por año, términos de búsqueda, actividad de captura y estado de corridas |
-| **Catálogo** | Red de artistas co-acreditados, Sankey término → año, ranking y concentración de artistas, duración, colaboración, formatos y palabras |
+| **Catálogo** | Red de palabras que co-aparecen en títulos y álbumes, Sankey término → año, ranking y concentración de artistas, duración, colaboración, formatos y palabras |
 | **Datos y método** | Explorador con búsqueda, columnas y descarga CSV; calidad del dato; corridas; límites y atribución |
 
-La red usa **co-creditación**: dos nombres aparecen en `artists` del mismo track.
-No implica colaboración artística, dirección ni popularidad. El Sankey muestra la
-composición del corpus por término y año; no es una tendencia de mercado.
+La red une dos palabras cuando aparecen en el título o el álbum del mismo track.
+Excluye términos de género y formato (trance, house, techno, mix, vol, essential,
+etc.), nombres de artistas y números. Es una exploración de lenguaje, no una
+relación musical ni una medida de popularidad. El Sankey muestra la composición
+del corpus por término y año; no es una tendencia de mercado.
 
 ## Opción C — Pipeline completo con Docker
 
@@ -156,8 +158,9 @@ Secretos requeridos (`Settings → Secrets → Actions` y Secrets de Streamlit):
   son géneros y no permiten reconstruir co-ocurrencias entre términos.
 - **La base actual no tiene `raw_search_results`**; el lake operativo es
   `curated_tracks` → `analysis_tracks`.
-- **Co-creditación no es colaboración**: dos nombres en `artists` pueden ser un
-  feat, un colectivo, un sello o una compilación. El dashboard lo etiqueta así.
+- **La red de palabras es exploratoria**: una arista significa que dos palabras
+  aparecen en el mismo título o álbum, no que exista una relación musical. Se
+  excluyen términos de género/formato, nombres de artistas y números.
 - **Entorno local**: si Windows Application Control bloquea los DLL de
   NumPy/pandas, el dashboard sigue funcionando porque no importa pandas ni usa
   `st.dataframe`; el explorador usa tablas HTML y descarga CSV.
