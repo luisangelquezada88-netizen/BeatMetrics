@@ -335,6 +335,92 @@ def artist_concentration(tracks: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return {"points": points, "gini": gini, "top1": top1, "top10": top10}
 
 
+def collaboration_pairs(
+    tracks: Iterable[dict[str, Any]], min_tracks: int = 2
+) -> list[tuple[str, str, int]]:
+    """Artist pairs that share a track, counted by distinct track."""
+    counter = Counter()
+    for track in tracks:
+        names = sorted({name for name in (track.get("artist_names") or []) if name})
+        for a, b in combinations(names, 2):
+            counter[(a, b)] += 1
+    return [
+        (a, b, weight)
+        for (a, b), weight in counter.items()
+        if weight >= min_tracks
+    ]
+
+
+def build_collaboration_arcs(
+    tracks: Iterable[dict[str, Any]],
+    top_artists: int = 20,
+    min_tracks: int = 2,
+) -> dict[str, Any] | None:
+    tracks = list(tracks)
+    pairs = collaboration_pairs(tracks, min_tracks=min_tracks)
+    graph = nx.Graph()
+    for a, b, weight in pairs:
+        graph.add_edge(a, b, weight=weight)
+    if graph.number_of_edges() == 0:
+        return None
+
+    weighted_degree = {
+        node: sum(data["weight"] for _, _, data in graph.edges(node, data=True))
+        for node in graph.nodes
+    }
+    selected = sorted(weighted_degree, key=weighted_degree.get, reverse=True)[:top_artists]
+    subgraph = graph.subgraph(selected).copy()
+    subgraph.remove_nodes_from([node for node in subgraph.nodes if subgraph.degree(node) == 0])
+    if subgraph.number_of_edges() == 0:
+        return None
+
+    try:
+        communities = list(nx.algorithms.community.greedy_modularity_communities(
+            subgraph, weight="weight"
+        ))
+    except Exception:
+        communities = [set(subgraph.nodes)]
+    community_of = {
+        node: index for index, community in enumerate(communities) for node in community
+    }
+    order = sorted(
+        subgraph.nodes,
+        key=lambda node: (community_of.get(node, 999), -weighted_degree[node], node),
+    )
+    count = len(order)
+    positions = {
+        node: (index / (count - 1) if count > 1 else 0.5)
+        for index, node in enumerate(order)
+    }
+    nodes = [
+        {
+            "name": node,
+            "x": positions[node],
+            "degree": weighted_degree[node],
+            "color": CATEGORICAL[community_of.get(node, 0) % len(CATEGORICAL)],
+        }
+        for node in order
+    ]
+    edges = []
+    for a, b, data in subgraph.edges(data=True):
+        edges.append({
+            "source": a,
+            "target": b,
+            "weight": data["weight"],
+            "x1": positions[a],
+            "x2": positions[b],
+        })
+    edges.sort(key=lambda edge: edge["weight"], reverse=True)
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "n_nodes": len(nodes),
+        "n_edges": len(edges),
+        "n_communities": len(communities),
+        "pairs_total": len(pairs),
+    }
+
+
 def word_pairs(
     tracks: Iterable[dict[str, Any]], min_tracks: int = 2
 ) -> list[tuple[str, str, int]]:

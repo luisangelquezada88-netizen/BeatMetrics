@@ -363,6 +363,91 @@ def status_figure(rows: list[tuple[str, int]]) -> go.Figure:
     return theme.apply_plotly_style(fig, height=280)
 
 
+def collaboration_arc_figure(graph: dict[str, Any]) -> go.Figure:
+    """Arc diagram: artists on a baseline, arcs for shared tracks."""
+    fig = go.Figure()
+    max_weight = max((edge["weight"] for edge in graph["edges"]), default=1)
+    max_height = 0.0
+
+    fig.add_trace(go.Scatter(
+        x=[0, 1],
+        y=[0, 0],
+        mode="lines",
+        line=dict(color=theme.BORDER, width=1.5),
+        hoverinfo="skip",
+        showlegend=False,
+    ))
+
+    for edge in graph["edges"]:
+        x1, x2 = edge["x1"], edge["x2"]
+        if x1 > x2:
+            x1, x2 = x2, x1
+        span = x2 - x1
+        height = 0.06 + 0.24 * (edge["weight"] / max_weight) + 0.30 * span
+        max_height = max(max_height, height)
+        mid = (x1 + x2) / 2
+        half = span / 2
+        points = 40
+        xs = []
+        ys = []
+        for index in range(points + 1):
+            angle = math.pi * index / points
+            xs.append(mid - half * math.cos(angle))
+            ys.append(height * math.sin(angle))
+        width = 1.1 + 2.8 * (edge["weight"] / max_weight)
+        alpha = 0.38 + 0.42 * (edge["weight"] / max_weight)
+        fig.add_trace(go.Scatter(
+            x=xs,
+            y=ys,
+            mode="lines",
+            line=dict(color=f"rgba(255,255,255,{alpha:.2f})", width=width),
+            text=[f"{edge['source']} + {edge['target']}: {edge['weight']} tracks"] + [None] * points,
+            hoverinfo="text",
+            showlegend=False,
+        ))
+
+    max_degree = max((node["degree"] for node in graph["nodes"]), default=1)
+    sizes = [13 + 24 * math.sqrt(node["degree"] / max_degree) for node in graph["nodes"]]
+    fig.add_trace(go.Scatter(
+        x=[node["x"] for node in graph["nodes"]],
+        y=[0] * len(graph["nodes"]),
+        mode="markers",
+        marker=dict(
+            size=sizes,
+            color=[node["color"] for node in graph["nodes"]],
+            line=dict(color="rgba(255,255,255,0.92)", width=1.3),
+        ),
+        customdata=[[node["name"], node["degree"]] for node in graph["nodes"]],
+        hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]} co-credits<extra></extra>",
+        showlegend=False,
+    ))
+
+    for index, node in enumerate(graph["nodes"]):
+        label = node["name"]
+        if len(label) > 26:
+            label = label[:24] + "…"
+        row = index % 2
+        fig.add_annotation(
+            x=node["x"],
+            y=-0.07 - row * 0.11,
+            text=label,
+            showarrow=False,
+            xanchor="center",
+            yanchor="top",
+            font=dict(color=theme.TEXT, size=9.5),
+            bgcolor="rgba(11,7,16,0.55)",
+            borderpad=1,
+        )
+
+    fig.update_layout(
+        xaxis=dict(visible=False, range=[-0.04, 1.04]),
+        yaxis=dict(visible=False, range=[-0.27, max_height + 0.10]),
+        hovermode="closest",
+        margin=dict(l=20, r=20, t=20, b=10),
+    )
+    return theme.apply_plotly_style(fig, height=560)
+
+
 def word_network_figure(graph: dict[str, Any]) -> go.Figure:
     edges = graph["edges"]
     nodes = graph["nodes"]

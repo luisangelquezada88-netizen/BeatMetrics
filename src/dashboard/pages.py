@@ -22,6 +22,7 @@ from src.dashboard.data import (
     apply_filters,
     artist_concentration,
     artist_counts,
+    build_collaboration_arcs,
     build_word_graph,
     capture_daily,
     collaboration_distribution,
@@ -164,7 +165,7 @@ def catalog(tracks: list[dict[str, Any]]) -> None:
     filtered = _filtered(tracks)
     st.markdown("## Catálogo: co-ocurrencia y composición")
     st.caption(
-        "La red muestra qué artistas aparecen acreditados en el mismo track. "
+        "La red muestra qué palabras aparecen juntas en los títulos y álbumes. "
         "El Sankey muestra cómo se reparte el corpus entre términos y años."
     )
     if not filtered:
@@ -176,9 +177,9 @@ def catalog(tracks: list[dict[str, Any]]) -> None:
         min_tracks = st.select_slider(
             "Mínimo de tracks por par",
             options=[1, 2, 3, 5, 8],
-            value=1,
+            value=3,
             key="bm_min_pair",
-            help="Con 1 se ve la red completa; súbelo para quedarse solo con pares repetidos.",
+            help="Por defecto se exigen 3 tracks; baja a 1 para ver la red completa.",
         )
     with control2:
         top_nodes = st.select_slider(
@@ -252,6 +253,35 @@ def catalog(tracks: list[dict[str, Any]]) -> None:
             "10% de artistas. Los nombres pueden tener variantes; la KPI usa IDs.",
         )
         _chart(figures.lorenz_figure(artist_concentration(filtered)), key="artist_lorenz")
+
+    st.divider()
+    section(
+        "Colaboraciones entre artistas",
+        "Cada arco une dos artistas acreditados en el mismo track. Su grosor es el "
+        "número de tracks compartidos; los nombres se ordenan por comunidad.",
+    )
+    arcs = build_collaboration_arcs(filtered, top_artists=20, min_tracks=2)
+    if arcs:
+        _chart(figures.collaboration_arc_figure(arcs), key="artist_collaboration_arcs")
+        note(
+            f"{fmt_int(arcs['n_edges'])} pares visibles entre {fmt_int(arcs['n_nodes'])} artistas · "
+            f"{fmt_int(arcs['pairs_total'])} pares con ≥2 tracks. "
+            "Arco = tracks juntos; no implica dirección ni colaboración artística."
+        )
+        with st.expander("Ver pares de colaboración más frecuentes"):
+            html_table(
+                [
+                    {"artist_a": edge["source"], "artist_b": edge["target"], "tracks": edge["weight"]}
+                    for edge in arcs["edges"][:30]
+                ],
+                [("artist_a", "Artista A"), ("artist_b", "Artista B"), ("tracks", "Tracks juntos")],
+            )
+    else:
+        empty_state("No hay colaboraciones con al menos 2 tracks para los filtros actuales.")
+    st.caption(
+        "Co-creditación: ambos nombres aparecen en `artists` del mismo track. "
+        "Puede incluir colectivos, sellos o compilaciones; no hay historial temporal."
+    )
 
     st.divider()
     left, right = st.columns(2)

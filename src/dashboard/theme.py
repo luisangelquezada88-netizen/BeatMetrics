@@ -102,7 +102,13 @@ CSS = f"""
     background: #100B1A;
     border-right: 1px solid var(--bm-border);
 }}
-.block-container {{ max-width: 1320px; padding-top: 1.2rem; padding-bottom: 2rem; }}
+header[data-testid="stHeader"] {{ background: transparent; border-bottom: none; }}
+[data-testid="stToolbar"] {{ display: none; }}
+[data-testid="stDecoration"] {{ display: none; }}
+.block-container {{ max-width: 1320px; padding-top: 4.5rem; padding-bottom: 2rem; }}
+@media (max-width: 700px) {{
+    .block-container {{ padding-top: 3.5rem; }}
+}}
 h1, h2, h3 {{ color: var(--bm-text); letter-spacing: -0.02em; }}
 p, li, label {{ color: var(--bm-text); }}
 .bm-hero {{

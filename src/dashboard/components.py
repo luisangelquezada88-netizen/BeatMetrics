@@ -199,7 +199,7 @@ def footer() -> None:
     st.markdown(
         """
         <div class="bm-footer">
-          <strong>BeatMetrics</strong> · Proyecto de portafolio de ingeniería y análisis de datos.
+          <strong>BeatMetrics</strong> ·
           Fuente de datos: <a href="https://developer.spotify.com/documentation/web-api" target="_blank" rel="noopener noreferrer">Spotify Web API</a>.
           Los metadatos se presentan sin portadas ni logotipos de terceros.
           BeatMetrics no está afiliado, patrocinado ni respaldado por Spotify.

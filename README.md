@@ -86,7 +86,7 @@ notebooks o desarrollo local, instala también `requirements-dev.txt`.
 | Página | Contenido |
 |---|---|
 | **Panorama** | KPIs con contexto, cobertura por año, términos de búsqueda, actividad de captura y estado de corridas |
-| **Catálogo** | Red de palabras que co-aparecen en títulos y álbumes, Sankey término → año, ranking y concentración de artistas, duración, colaboración, formatos y palabras |
+| **Catálogo** | Red de palabras que co-aparecen en títulos y álbumes, Sankey término → año, ranking y concentración de artistas, arc diagram de colaboraciones, duración, formatos y palabras |
 | **Datos y método** | Explorador con búsqueda, columnas y descarga CSV; calidad del dato; corridas; límites y atribución |
 
 La red une dos palabras cuando aparecen en el título o el álbum del mismo track.
@@ -94,6 +94,10 @@ Excluye términos de género y formato (trance, house, techno, mix, vol, essenti
 etc.), nombres de artistas y números. Es una exploración de lenguaje, no una
 relación musical ni una medida de popularidad. El Sankey muestra la composición
 del corpus por término y año; no es una tendencia de mercado.
+
+El **arc diagram** de colaboraciones pone a los artistas sobre una línea base y
+dibuja un arco por cada par que comparte tracks; el grosor indica cuántos tracks
+tienen en común. Es co-creditación, no una prueba de colaboración artística.
 
 ## Opción C — Pipeline completo con Docker
 

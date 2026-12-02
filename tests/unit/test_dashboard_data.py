@@ -7,7 +7,9 @@ import unittest
 from src.dashboard.data import (
     apply_filters,
     artist_concentration,
+    build_collaboration_arcs,
     build_word_graph,
+    collaboration_pairs,
     duration_by_term,
     format_counts,
     percentile,
@@ -153,6 +155,24 @@ class DataLayerTests(unittest.TestCase):
             )
         ]
         self.assertEqual(word_pairs(tracks, min_tracks=1), [])
+
+    def test_collaboration_pairs_and_arc_data(self):
+        tracks = [
+            make_track(track_id="1", artists=["A", "B"]),
+            make_track(track_id="2", artists=["A", "B"]),
+            make_track(track_id="3", artists=["B", "C"]),
+            make_track(track_id="4", artists=["B", "C"]),
+        ]
+        pairs = collaboration_pairs(tracks, min_tracks=2)
+        self.assertIn(("A", "B", 2), pairs)
+        self.assertIn(("B", "C", 2), pairs)
+
+        arcs = build_collaboration_arcs(tracks, top_artists=3, min_tracks=2)
+        self.assertIsNotNone(arcs)
+        self.assertEqual(arcs["n_nodes"], 3)
+        self.assertEqual(arcs["n_edges"], 2)
+        self.assertTrue(all(0 <= node["x"] <= 1 for node in arcs["nodes"]))
+        self.assertTrue(all(edge["weight"] == 2 for edge in arcs["edges"]))
 
     def test_concentration_and_percentile(self):
         tracks = [

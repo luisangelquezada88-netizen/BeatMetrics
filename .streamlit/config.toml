@@ -1,4 +1,4 @@
-# BeatMetrics theme. Dark is the default; light is available from the app menu.
+# BeatMetrics has a single dark theme; the switcher is hidden.
 [theme]
 base = "dark"
 primaryColor = "#7C3AED"
@@ -9,6 +9,7 @@ linkColor = "#B388FF"
 font = "sans serif"
 baseFontSize = 16
 showWidgetBorder = true
+paddingTop = "4.5rem"
 dataframeHeaderBackgroundColor = "#1C1530"
 dataframeHeaderTextColor = "#F3EEFF"
 chartCategoricalColors = ["#B388FF", "#56B4E9", "#E69F00", "#009E73", "#F0E442", "#D55E00", "#CC79A7", "#999999"]
@@ -21,12 +22,8 @@ secondaryBackgroundColor = "#161021"
 textColor = "#F3EEFF"
 borderColor = "#2E2445"
 
-[theme.light]
-backgroundColor = "#F7F4FB"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#1B1230"
-linkColor = "#6D28D9"
-chartCategoricalColors = ["#6D28D9", "#0369A1", "#B45309", "#047857", "#A16207", "#B91C1C", "#BE185D", "#475569"]
+[client]
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
