@@ -1,7 +1,7 @@
 # BeatMetrics
 
-[![CI](https://github.com/luisangelquezada88-netizen/spotify-electronica-colombia/actions/workflows/ci.yml/badge.svg)](https://github.com/luisangelquezada88-netizen/spotify-electronica-colombia/actions/workflows/ci.yml)
-[![Ingestion](https://github.com/luisangelquezada88-netizen/spotify-electronica-colombia/actions/workflows/ingestion.yml/badge.svg)](https://github.com/luisangelquezada88-netizen/spotify-electronica-colombia/actions/workflows/ingestion.yml)
+[![CI](https://github.com/luisangelquezada88-netizen/BeatMetrics/actions/workflows/ci.yml/badge.svg)](https://github.com/luisangelquezada88-netizen/BeatMetrics/actions/workflows/ci.yml)
+[![Ingestion](https://github.com/luisangelquezada88-netizen/BeatMetrics/actions/workflows/ingestion.yml/badge.svg)](https://github.com/luisangelquezada88-netizen/BeatMetrics/actions/workflows/ingestion.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Luis%20Angel%20Quezada-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/luis-angel-quezada-aguirre-291333268)
 
