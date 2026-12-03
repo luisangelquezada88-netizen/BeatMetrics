@@ -103,7 +103,13 @@ CSS = f"""
     border-right: 1px solid var(--bm-border);
 }}
 header[data-testid="stHeader"] {{ background: transparent; border-bottom: none; }}
-[data-testid="stToolbar"] {{ display: none; }}
+/* Keep the toolbar container because it hosts the sidebar expand button. */
+[data-testid="stToolbar"] {{ background: transparent; }}
+[data-testid="stMainMenu"],
+[data-testid="stAppDeployButton"],
+[data-testid="stStatusWidget"] {{ display: none; }}
+[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapseButton"] {{ color: var(--bm-text); }}
 [data-testid="stDecoration"] {{ display: none; }}
 .block-container {{ max-width: 1320px; padding-top: 4.5rem; padding-bottom: 2rem; }}
 @media (max-width: 700px) {{
