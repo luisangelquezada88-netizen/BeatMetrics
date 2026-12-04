@@ -41,7 +41,14 @@ except Exception as error:  # pragma: no cover - depends on external Mongo
         "No se pudo leer la base de datos. Revisa MONGO_URI/MONGO_DB_NAME "
         "y la conectividad del cluster. No se muestran detalles sensibles."
     )
-    st.caption(f"Tipo de error: {type(error).__name__}")
+    st.caption(
+        f"Tipo de error: {type(error).__name__}. "
+        "La conexión tiene un timeout de 6 s; no debería quedar cargando indefinidamente."
+    )
+    if st.button("Reintentar conexión", type="primary"):
+        st.cache_data.clear()
+        st.cache_resource.clear()
+        st.rerun()
     st.stop()
 
 if not tracks:

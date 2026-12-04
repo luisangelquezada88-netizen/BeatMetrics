@@ -9,6 +9,7 @@ verified locally while remaining fully compatible with Streamlit Cloud.
 from __future__ import annotations
 
 import math
+import os
 import random
 import re
 import statistics
@@ -20,9 +21,10 @@ from typing import Any, Iterable
 import networkx as nx
 import streamlit as st
 from bson import ObjectId
+from pymongo import MongoClient
 
+from src.config import get_project_config
 from src.dashboard.theme import CATEGORICAL, MUTED, TERM_COLORS
-from src.mongo import get_collection
 
 STOPWORDS = {
     "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "by",
@@ -104,13 +106,57 @@ def _captured_at(source_curated_id: Any) -> datetime | None:
         return None
 
 
-@st.cache_data(ttl=300, show_spinner="Cargando catálogo…")
+def _secret(name: str) -> str | None:
+    try:
+        value = st.secrets.get(name)
+    except Exception:
+        return None
+    return str(value) if value else None
+
+
+@st.cache_resource(show_spinner=False)
+def get_dashboard_db():
+    """MongoDB handle for the dashboard with explicit, short timeouts.
+
+    Environment variables are the normal path (local .env / Streamlit Cloud).
+    st.secrets is a fallback for deployments where the secret is only present
+    in the TOML secret store. We never fall back to localhost on the Cloud: that
+    would leave the UI waiting for an unreachable server.
+    """
+    config = get_project_config()
+    uri = (
+        os.getenv("MONGO_URI")
+        or os.getenv("MONGODB_URI")
+        or _secret("MONGO_URI")
+        or _secret("MONGODB_URI")
+    )
+    if not uri:
+        raise RuntimeError(
+            "Falta MONGO_URI. Configúralo en .env o en los Secrets de Streamlit."
+        )
+    db_name = (
+        os.getenv("MONGO_DB_NAME")
+        or os.getenv("MONGODB_DB")
+        or _secret("MONGO_DB_NAME")
+        or _secret("MONGODB_DB")
+        or config["mongo_db_name"]
+    )
+    client = MongoClient(
+        uri,
+        serverSelectionTimeoutMS=6000,
+        connectTimeoutMS=6000,
+        socketTimeoutMS=20000,
+        maxPoolSize=5,
+    )
+    return client[db_name]
+
+
+@st.cache_data(ttl=3600, show_spinner="Cargando catálogo…", persist="disk")
 def load_tracks() -> list[dict[str, Any]]:
     projection = {
         "_id": 0,
         "spotify_track_id": 1,
         "track_name": 1,
-        "album_id": 1,
         "album_name": 1,
         "artist_ids": 1,
         "artist_names": 1,
@@ -119,15 +165,17 @@ def load_tracks() -> list[dict[str, Any]]:
         "explicit": 1,
         "release_date": 1,
         "release_year": 1,
-        "search_query": 1,
         "search_term": 1,
-        "search_year": 1,
         "spotify_url": 1,
         "source_curated_id": 1,
         "popularity": 1,
         "preview_url": 1,
     }
-    docs = list(get_collection("analysis_tracks").find({}, projection))
+    docs = list(
+        get_dashboard_db()["analysis_tracks"].find(
+            {}, projection, batch_size=5000, max_time_ms=60000
+        )
+    )
     tracks: list[dict[str, Any]] = []
     for doc in docs:
         names = [str(name) for name in (doc.get("artist_names") or []) if name]
@@ -140,7 +188,6 @@ def load_tracks() -> list[dict[str, Any]]:
         tracks.append({
             "track_id": doc.get("spotify_track_id"),
             "track_name": str(doc.get("track_name") or "Sin título"),
-            "album_id": doc.get("album_id"),
             "album_name": str(doc.get("album_name") or "Sin álbum"),
             "artist_ids": ids,
             "artist_names": names,
@@ -149,9 +196,7 @@ def load_tracks() -> list[dict[str, Any]]:
             "explicit": bool(doc.get("explicit")),
             "release_date": release_date,
             "release_year": year,
-            "search_query": str(doc.get("search_query") or ""),
             "search_term": term,
-            "search_year": _as_int(doc.get("search_year")),
             "spotify_url": doc.get("spotify_url"),
             "source_curated_id": str(doc.get("source_curated_id") or ""),
             "popularity": doc.get("popularity"),
@@ -167,9 +212,9 @@ def load_tracks() -> list[dict[str, Any]]:
     return tracks
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_runs() -> list[dict[str, Any]]:
-    docs = get_collection("ingestion_runs").find(
+    docs = get_dashboard_db()["ingestion_runs"].find(
         {},
         {
             "_id": 0,
@@ -185,13 +230,14 @@ def load_runs() -> list[dict[str, Any]]:
             "http_429_count": 1,
             "popularity_stats": 1,
         },
+        max_time_ms=15000,
     ).sort("run_started_at", -1).limit(200)
     return list(docs)
 
 
 @st.cache_data(ttl=600, show_spinner=False)
 def collection_counts() -> dict[str, int | bool]:
-    db = get_collection("analysis_tracks").database
+    db = get_dashboard_db()
     names = set(db.list_collection_names())
     return {
         "curated": db["curated_tracks"].estimated_document_count(),
