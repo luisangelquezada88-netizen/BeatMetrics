@@ -84,6 +84,21 @@ verifica `SPOTIFY_CLIENT_ID/SECRET` en secretos (rotaron o caducaron).
 5. Si Windows Application Control bloquea NumPy/pandas, el dashboard no los
    necesita: evita `st.dataframe` y usa el explorador HTML/CSV.
 
+## Si falla `Build analysis dataset`
+
+El build escribe primero en `analysis_tracks_staging` y solo reemplaza
+`analysis_tracks` con un `$out` atómico. Un fallo de red durante la inserción
+**no debe dejar vacío** el dashboard: la versión anterior sigue publicada.
+
+1. Revisa el log del paso `Build analysis dataset`.
+2. Si es un `AutoReconnect`/`NetworkTimeout`, vuelve a ejecutar el workflow;
+   los lotes usan reintentos idempotentes.
+3. Si el staging quedó incompleto, la siguiente corrida lo elimina y reconstruye.
+4. Después del build, corre `python scripts/verify_analysis.py`: debe confirmar
+   que `curated_tracks == analysis_tracks` y que existen los índices
+   `popularity` y `release_year`.
+5. No borres `analysis_tracks` a mano; el swap ya protege la colección viva.
+
 ## Comandos locales útiles
 
 ```powershell
@@ -91,6 +106,8 @@ python run_ingestion.py --mode daily --limit-queries 2   # smoke test
 python run_ingestion.py --mode daily --min-popularity 20 # con umbral
 python run_ingestion.py --mode daily --request-budget 450 --pages-per-query 12
 python scripts/growth_report.py                          # ritmo hacia 100k
+python scripts/build_analysis.py                         # rebuild seguro
+python scripts/verify_analysis.py                        # contrato del dashboard
 python scripts/backfill_popularity.py --dry-run
 python tests/diagnostics/test_counts.py
 ```

@@ -23,7 +23,13 @@ def get_mongo_client() -> MongoClient:
     mongo_uri = config["mongo_uri"]
 
     logger.info("Conectando a MongoDB")
-    _client = MongoClient(mongo_uri)
+    _client = MongoClient(
+        mongo_uri,
+        serverSelectionTimeoutMS=15000,
+        connectTimeoutMS=20000,
+        socketTimeoutMS=120000,
+        maxPoolSize=5,
+    )
     return _client
 
 
